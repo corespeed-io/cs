@@ -27,8 +27,9 @@ Save only the concise fact, decision or preference the user asks to retain.
 Use `memory__remember` for a new fact. For a correction, search for the existing
 entry and use `memory__update` with its returned id. If several entries could
 be the target, ask which one. Preserve fields the user did not ask to change.
-New memories are private; use `scope: "shared"` only when the user asks to
-share with the organization, and state that audience in the result.
+A new memory goes to the user's own space. Pass `space_id` only when the user
+asks for a team space or the everyone space and a returned entry names that
+space's id; state the space the answer names in the result.
 
 Do not ask for or store raw transcripts, passwords, tokens, API keys, payment
 card data, protected health information or government identifiers. Keep the

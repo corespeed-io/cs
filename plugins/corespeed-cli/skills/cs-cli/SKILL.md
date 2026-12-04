@@ -14,8 +14,8 @@ native `cs` out.
 If your client has the full CoreSpeed MCP server
 (`https://api.corespeed.io/mcp`), call its tools directly. The Codex and
 Cursor plugins' server (`https://api.corespeed.io/mcp/plugin/chatgpt`) carries
-memory, identity and memory write approvals only, so there a connected app's tools and the
-Drive are reached with `cs`. Use `cs` as well when there is no MCP server, when
+memory, Drive, identity and write approvals, so there a connected app's tools and
+local file uploads are reached with `cs`. Use `cs` as well when there is no MCP server, when
 a client cannot load a large tool list, when a human is at a terminal, or when
 a CI job needs an API key.
 
@@ -63,7 +63,7 @@ search for it, read its schema, then call it.
 ```bash
 cs mcp search remember a decision       # best matches first, one line each; --limit <n>, --json
 cs mcp get memory__remember             # description, input schema, and a call to start from
-cs mcp call memory__remember '{"memory": "Staging deploys go through bart.", "scope": "shared"}'
+cs mcp call memory__remember '{"memory": "Staging deploys go through bart."}'
 ```
 
 `cs mcp call` prints the tool's result on stdout: its `structuredContent` as
@@ -91,25 +91,31 @@ decisions and conventions.
 
 ```bash
 cs mcp call memory__search '{"query": "deploy process", "limit": 5}'
-cs mcp call memory__remember '{"memory": "Staging deploys go through bart, never wrangler directly.", "scope": "shared"}'
+cs mcp call memory__remember '{"memory": "Staging deploys go through bart, never wrangler directly.", "space_id": "<id>"}'
 ```
+
+Every memory is in one space. A new memory goes to your own space; to put it
+in a team space or the everyone space, pass that space's `id` from
+`cs spaces --json` as `space_id`. The answer names the space it went to.
 
 ### Drive
 
 The organization's Drive is where files live: every file a tool takes or
-makes has a path there, like `reports/q3.pdf`, private to you or shared with
-the organization. Bytes never travel through tool arguments, so `cs mcp call`
-alone cannot move a local file; `cs drive` does, with a local file on one
-end:
+makes has a path there, and the path names its space: `reports/q3.pdf` is
+in your own space, `drive://everyone/reports/q3.pdf` in the space every member
+is in, and `drive://<team slug>/reports/q3.pdf` in a team space. Bytes never
+travel through tool arguments, so `cs mcp call` alone cannot move a local
+file; `cs drive` does, with a local file on one end:
 
 ```bash
 cs drive put ./q3.pdf reports/q3.pdf          # upload; a new version if the path exists
-cs drive put ./README.md docs/readme.md --access org   # a new path every member sees
+cs drive put ./README.md drive://everyone/docs/readme.md   # every member sees it
 cs drive get reports/q3.pdf ~/Downloads/      # download by path, drv_* file id or dver_* version id
 cs drive get notes/todo.md -                  # bytes to stdout
 cs drive ls reports/                          # a folder; --recursive, --json
 cs drive mv tmp/uploads/x.png shots/x.png     # rename or move; out of tmp/ keeps it
-cs drive share reports/q3.pdf link            # private | org | link | public; --rotate
+cs drive share reports/q3.pdf --to everyone --access read   # lend; none ends it
+cs drive share reports/q3.pdf --link link     # none | link | public; --rotate
 cs drive rm reports/old.pdf                   # not reversible
 cs drive usage                                # kept bytes against the plan
 ```
@@ -166,13 +172,14 @@ Do not change the user's sandbox settings yourself; ask.
 | `cs mcp get <tool> [--json]` | One tool in full: description, input schema, a call to start from; `--json` prints its definition verbatim |
 | `cs mcp call <tool> [json] [--raw]` | Call a tool and print its result; exits non-zero when the tool did not do what it was asked |
 | `cs mcp list [--json]` | Every tool, one line each; `--json` prints their definitions |
-| `cs drive put <file> <path> [--mime <type>] [--access private\|org]` | Upload a local file to a Drive path; a new version when the path exists |
+| `cs drive put <file> <path> [--mime <type>]` | Upload a local file to a Drive path; the path names the space; a new version when the path exists |
 | `cs drive get <path\|file_id\|version_id> [<file> \| -]` | Download a Drive file to a local file (its own name by default) or stdout |
 | `cs drive ls [<prefix>] [--recursive] [--json]` | List a folder, or everything under a prefix |
 | `cs drive mv <from> <to>` | Rename or move a file; leaving `tmp/` keeps it |
 | `cs drive rm <path>` | Delete a file and every version of it |
-| `cs drive share <path> private\|org\|link\|public [--rotate]` | Who can see a file; `link` and `public` answer a `share_url` |
+| `cs drive share <path> [--to <space>\|--to-member <user id> --access read\|write\|none] [--link none\|link\|public [--rotate]]` | Lend a file to another space or end the lend, or set its link; `link` and `public` answer a `share_url` |
 | `cs drive usage` | Kept bytes against the plan, and what sits under `tmp/` |
+| `cs spaces [--closed] [--json]` | The spaces you are in, by the name `--to` and `drive://<space>/` take: `~`, `everyone`, a team slug |
 | `cs connectors list` | Connectors offered to you, with status and account aliases |
 | `cs connectors connect <id>` | Open the connect flow in the browser |
 | `cs connectors disconnect <id> [--account <alias>]` | Remove a connected account |
